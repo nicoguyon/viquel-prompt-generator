@@ -823,4 +823,4 @@ else:
 
 # Footer
 st.markdown("---")
-st.caption("Viquel Prompt Generator v2.0 | Univers × Marronniers × Multi-produits")
+st.caption("Viquel Prompt Generator v2.0")
