@@ -481,6 +481,84 @@ def generate_10_prompts_v2(universe_key, marronnier_key, num_products, custom_un
     return prompts
 
 
+def generate_grid_prompt(universe_key, marronnier_key, num_products, custom_universe=None, custom_marronnier=None):
+    """Génère un prompt pour une grille 3x3 de 9 scènes variées."""
+
+    # Utiliser les données custom ou prédéfinies
+    universe_data = custom_universe if custom_universe else UNIVERSES[universe_key]
+    marronnier_data = custom_marronnier if custom_marronnier else MARRONNIERS[marronnier_key]
+
+    # Collecter tous les éléments disponibles
+    subjects = universe_data["subjects"]
+    moods = universe_data["moods"]
+    color_palette = universe_data.get("color_palette", "natural, sophisticated tones")
+    environments = marronnier_data["environments"]
+    actions = marronnier_data["actions"]
+
+    # Instruction multi-produits
+    if num_products == 1:
+        product_instruction = "the same product appears in each cell, always identical"
+    else:
+        product_instruction = f"the same {num_products} products appear together in each cell, always identical"
+
+    # Construction du prompt grille
+    prompt = f"""{generate_product_integrity_block()}
+
+GRID COMPOSITION - 3x3 MOSAIC (9 SCENES)
+{'=' * 60}
+
+Create a single image composed of a 3x3 grid (9 equal cells).
+Each cell contains a DIFFERENT scene featuring the SAME product(s).
+
+CRITICAL GRID RULES:
+- Exactly 9 cells arranged in 3 rows × 3 columns
+- Clean white or light grey dividing lines between cells
+- Each cell is a complete, independent lifestyle scene
+- {product_instruction}
+- Maximum variety between cells: different angles, lighting, contexts
+
+PRODUCT INTEGRITY (applies to ALL 9 cells):
+The product(s) must appear 100% IDENTICAL in every cell.
+NO modification, NO reinterpretation. Pure compositing.
+
+THE 9 SCENES SHOULD VARY IN:
+
+ENVIRONMENTS (mix these across cells):
+- {environments[0] if len(environments) > 0 else 'indoor setting'}
+- {environments[1] if len(environments) > 1 else 'outdoor setting'}
+- {environments[2] if len(environments) > 2 else 'urban setting'}
+- Close-up detail shot
+- Wide establishing shot
+- Morning light scene
+- Golden hour scene
+- Overhead flat-lay view
+- Action/movement scene
+
+SUBJECTS (vary across cells):
+- {subjects[0] if len(subjects) > 0 else 'young professional'}
+- {subjects[1] if len(subjects) > 1 else 'creative individual'}
+- {subjects[2] if len(subjects) > 2 else 'student'}
+- Hands-only detail shot (no face)
+- Product alone in beautiful setting
+- Different ages and styles
+
+VISUAL STYLE:
+Cohesive editorial aesthetic across all 9 cells.
+Color atmosphere: {color_palette}
+Cinematic lighting adapted to each scene.
+Magazine-quality photography in every cell.
+
+MOOD ACROSS GRID:
+{', '.join(moods)}
+
+Overall feeling: aspirational lifestyle, premium quality, authentic moments.
+
+---
+REMINDER: This is ONE image containing 9 cells. Products are SACRED - identical in all cells."""
+
+    return prompt
+
+
 # =============================================================================
 # INTERFACE STREAMLIT
 # =============================================================================
@@ -610,25 +688,63 @@ with st.sidebar:
             st.warning("⚠️ Décris l'environnement pour la thématique custom")
 
         if can_generate:
-            if st.button("🚀 GÉNÉRER 10 PROMPTS", type="primary", use_container_width=True):
-                st.session_state["prompts"] = generate_10_prompts_v2(
-                    universe_key=selected_universe,
-                    marronnier_key=selected_marronnier,
-                    num_products=len(uploaded_files),
-                    custom_universe=custom_universe,
-                    custom_marronnier=custom_marronnier
-                )
-                universe_name = custom_universe["name"] if custom_universe else UNIVERSES[selected_universe]["name"]
-                marronnier_name = custom_marronnier["name"] if custom_marronnier else MARRONNIERS[selected_marronnier]["name"]
-                st.session_state["universe"] = universe_name
-                st.session_state["marronnier"] = marronnier_name
-                st.session_state["num_products"] = len(uploaded_files)
+            col_btn1, col_btn2 = st.columns(2)
+
+            with col_btn1:
+                if st.button("🚀 10 PROMPTS", type="primary", use_container_width=True):
+                    st.session_state["prompts"] = generate_10_prompts_v2(
+                        universe_key=selected_universe,
+                        marronnier_key=selected_marronnier,
+                        num_products=len(uploaded_files),
+                        custom_universe=custom_universe,
+                        custom_marronnier=custom_marronnier
+                    )
+                    st.session_state["grid_prompt"] = None
+                    universe_name = custom_universe["name"] if custom_universe else UNIVERSES[selected_universe]["name"]
+                    marronnier_name = custom_marronnier["name"] if custom_marronnier else MARRONNIERS[selected_marronnier]["name"]
+                    st.session_state["universe"] = universe_name
+                    st.session_state["marronnier"] = marronnier_name
+                    st.session_state["num_products"] = len(uploaded_files)
+
+            with col_btn2:
+                if st.button("🔲 GRILLE 3×3", type="secondary", use_container_width=True):
+                    st.session_state["grid_prompt"] = generate_grid_prompt(
+                        universe_key=selected_universe,
+                        marronnier_key=selected_marronnier,
+                        num_products=len(uploaded_files),
+                        custom_universe=custom_universe,
+                        custom_marronnier=custom_marronnier
+                    )
+                    st.session_state["prompts"] = None
+                    universe_name = custom_universe["name"] if custom_universe else UNIVERSES[selected_universe]["name"]
+                    marronnier_name = custom_marronnier["name"] if custom_marronnier else MARRONNIERS[selected_marronnier]["name"]
+                    st.session_state["universe"] = universe_name
+                    st.session_state["marronnier"] = marronnier_name
+                    st.session_state["num_products"] = len(uploaded_files)
     else:
         st.info("👆 Upload des images pour commencer")
 
 
 # Contenu principal
-if "prompts" in st.session_state:
+
+# Affichage du prompt GRILLE
+if st.session_state.get("grid_prompt"):
+    st.success(f"🔲 **Prompt Grille 3×3** | {st.session_state['universe']} × {st.session_state['marronnier']} | {st.session_state['num_products']} produit(s)")
+    st.markdown("---")
+
+    st.markdown("### 🔲 Prompt Grille (9 scènes en 1 image)")
+    st.code(st.session_state["grid_prompt"], language=None)
+
+    st.download_button(
+        "📥 Télécharger le prompt grille",
+        st.session_state["grid_prompt"],
+        file_name="viquel_grid_prompt.txt",
+        mime="text/plain",
+        use_container_width=True
+    )
+
+# Affichage des 10 PROMPTS
+elif st.session_state.get("prompts"):
 
     # Résumé
     st.success(f"✨ **10 prompts générés** | {st.session_state['universe']} × {st.session_state['marronnier']} | {st.session_state['num_products']} produit(s)")
